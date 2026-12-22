@@ -138,6 +138,12 @@ function mutate(fn) { mutation = true; try { return fn(); } finally { mutation=f
 store.subscribe(() => {
   if (!mutation) { ui.toast = 'Local ledger updated by an assistant tool.'; render(); announce(ui.toast); }
 });
+// The same ledger open in another tab: show what it saved.
+window.addEventListener('storage', event => {
+  if (event.key === EXTRA_KEY) debts = loadExtra().debts || debts;
+  else if (event.key !== CORE_KEY || !store.refresh()) return;
+  if (!sheet.open) render();
+});
 function openDialog(html, action = null) {
   activeDialog = action;
   sheet.innerHTML = `<div class="sheet-head"><h2 id="sheet-title">${html.title}</h2>${btn('close-dialog', icon('close'), 'icon-button', 'aria-label="Close dialog"')}</div><div class="sheet-body">${html.body}</div>`;

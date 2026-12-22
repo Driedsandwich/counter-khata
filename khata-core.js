@@ -33,6 +33,13 @@ function newId(prefix) {
   return prefix + Math.random().toString(36).slice(2, 9);
 }
 
+// Agents may send "250" as text. Store numbers only, or balances turn into joined strings.
+function validAmount(amount) {
+  const n = typeof amount === "string" && amount.trim() ? Number(amount) : amount;
+  if (typeof n !== "number" || !Number.isFinite(n) || !(n > 0)) throw new Error("Amount must be more than zero");
+  return n;
+}
+
 export function formatINR(n) {
   // Indian digit grouping: 1,25,000
   return "₹" + Number(n).toLocaleString("en-IN");
@@ -46,16 +53,33 @@ export class KhataStore {
     this.state = this.#load();
   }
 
+  #seen = null; // the text storage held when this tab last read or wrote it
+
+  #stored() {
+    try { return (this.storage && this.storage.getItem(STORE_KEY)) || null; } catch (_) { return null; }
+  }
+
+  // Another tab may have saved since this one last looked. Take its entries before changing anything.
+  // Returns true when the state was replaced.
+  refresh() {
+    const raw = this.#stored();
+    if (!raw || raw === this.#seen) return false;
+    try { this.state = JSON.parse(raw); } catch (_) { return false; }
+    this.#seen = raw;
+    return true;
+  }
+
   #load() {
     try {
-      const raw = this.storage && this.storage.getItem(STORE_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch (_) { /* private mode or blocked storage: fall back to seed */ }
+      const raw = this.#stored();
+      if (raw) { const state = JSON.parse(raw); this.#seen = raw; return state; }
+    } catch (_) { /* unreadable data: fall back to seed */ }
     return structuredClone(SEED);
   }
 
   #save() {
     try { this.storage && this.storage.setItem(STORE_KEY, JSON.stringify(this.state)); } catch (_) { /* ignore */ }
+    this.#seen = this.#stored(); // after a refused write this is still the older text, so memory wins
     for (const fn of this.listeners) fn(this.state);
   }
 
@@ -111,25 +135,30 @@ export class KhataStore {
   }
 
   addCredit({ customerId, amount, note = "" }) {
+    this.refresh();
     if (!this.customer(customerId)) throw new Error("Unknown customer");
-    if (!(amount > 0)) throw new Error("Amount must be more than zero");
+    amount = validAmount(amount);
     return this.#push({ id: newId("e"), customerId, kind: "credit", amount, note, at: nowIso() });
   }
 
   recordPayment({ customerId, amount, method = "cash" }) {
+    this.refresh();
     if (!this.customer(customerId)) throw new Error("Unknown customer");
-    if (!(amount > 0)) throw new Error("Amount must be more than zero");
+    amount = validAmount(amount);
     return this.#push({ id: newId("e"), customerId, kind: "payment", amount, method, at: nowIso() });
   }
 
   // UPI shows "processing": keep the goods moving, hold the amount as credit.
   holdPendingUpi({ customerId, amount }) {
+    this.refresh();
     if (!this.customer(customerId)) throw new Error("Unknown customer");
+    amount = validAmount(amount);
     return this.#push({ id: newId("p"), customerId, kind: "pending", amount, at: nowIso() });
   }
 
   // The bank confirms the money arrived: the pending line turns into a payment-cleared credit pair.
   resolvePendingUpi({ entryId, arrived }) {
+    this.refresh();
     const e = this.state.entries.find(x => x.id === entryId && x.kind === "pending");
     if (!e) throw new Error("No pending UPI entry with that id");
     const before = structuredClone(e);
@@ -148,6 +177,7 @@ export class KhataStore {
 
   // Mark an entry as wrong (kept in history, excluded from balance).
   voidEntry(entryId, reason = "Entered by mistake") {
+    this.refresh();
     const e = this.state.entries.find(x => x.id === entryId);
     if (!e) throw new Error("No entry with that id");
     e.voided = { reason, at: nowIso() };
@@ -159,6 +189,7 @@ export class KhataStore {
   undo() {
     const last = this.undoStack.pop();
     if (!last) return false;
+    this.refresh();
     const entries = this.state.entries;
     if (last.type === "add") this.state.entries = entries.filter(e => e.id !== last.id);
     if (last.type === "void") { const e = entries.find(x => x.id === last.id); if (e) delete e.voided; }
