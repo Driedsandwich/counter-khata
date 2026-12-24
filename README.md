@@ -39,6 +39,7 @@ Checked on 20 November 2026. Each line says how it was checked, so it can be rep
 | Later corrections | an entry can be cancelled from the ledger and stays visible, struck through | `app.js` (entry Details → Cancel) |
 | Ledger after a ₹250 credit | top line reads "+ Given", "+₹250", "Balance after ₹1,500" (from ₹1,250) | headless Chrome on the ledger screen |
 | Cash payments | "Received cash" in the ledger; ₹500 cash took Ravi from ₹1,250 to ₹750 | headless Chrome on the ledger screen |
+| Two tabs and amounts from agents | both tabs’ entries are kept; an amount that is missing, zero, negative or not a number is refused | `node --test checks/core.test.mjs` (5 tests, 23 December 2026) |
 
 **Not done yet:** no usability tests with shopkeepers; Hindi labels are AI-drafted and not reviewed by a native speaker; UPI results are chosen in the demo, not received from a bank.
 
