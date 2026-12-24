@@ -140,8 +140,15 @@ store.subscribe(() => {
 });
 // The same ledger open in another tab: show what it saved.
 window.addEventListener('storage', event => {
+  // A reminder nobody has edited is written again below with the new amount.
+  const drafted = ui.message && ui.message === store.draftReminder({ customerId: customer().id, tone: ui.tone });
   if (event.key === EXTRA_KEY) debts = loadExtra().debts || debts;
   else if (event.key !== CORE_KEY || !store.refresh()) return;
+  else {
+    if (drafted) ui.message = '';
+    // An open dialog still shows the old amount, or an entry the other tab may have settled.
+    if (sheet.open) { closeDialog(); ui.toast = 'Updated in another tab. Check the balance and try again.'; announce(ui.toast); }
+  }
   if (!sheet.open) render();
 });
 function openDialog(html, action = null) {

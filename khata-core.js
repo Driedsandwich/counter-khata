@@ -159,7 +159,7 @@ export class KhataStore {
   // The bank confirms the money arrived: the pending line turns into a payment-cleared credit pair.
   resolvePendingUpi({ entryId, arrived }) {
     this.refresh();
-    const e = this.state.entries.find(x => x.id === entryId && x.kind === "pending");
+    const e = this.state.entries.find(x => x.id === entryId && x.kind === "pending" && !x.voided);
     if (!e) throw new Error("No pending UPI entry with that id");
     const before = structuredClone(e);
     if (arrived) {

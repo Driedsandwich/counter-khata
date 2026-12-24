@@ -63,3 +63,13 @@ test('an amount sent as text is stored as a number', () => {
   call.record_payment({ customerId: 'c1', amount: '50' });
   assert.equal(call.get_balance({ customerId: 'c1' }).balance, 250 + 300);
 });
+
+test('a held UPI cancelled in one tab cannot be settled in the other', () => {
+  const storage = memory();
+  const first = new KhataStore(storage);
+  const held = first.holdPendingUpi({ customerId: 'c1', amount: 100 });
+  const second = new KhataStore(storage);
+  first.voidEntry(held.id);
+  assert.throws(() => second.resolvePendingUpi({ entryId: held.id, arrived: true }), /No pending UPI/);
+  assert.equal(new KhataStore(storage).balance('c1'), 250);
+});
