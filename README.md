@@ -61,3 +61,6 @@ Plain HTML, CSS and JavaScript modules. No build step, no external fonts, script
 
 ## AI use
 AI tools helped with idea exploration, research summaries, mock-up images, code scaffolding, Hindi label drafts and writing. Interface decisions were made by the designer.
+
+## License
+[MIT License](LICENSE) for the code and text written for this project. The fonts embedded in `case-study.pdf` (Helvetica Neue and Arial) and the short reviews quoted from the sources above are not covered.
